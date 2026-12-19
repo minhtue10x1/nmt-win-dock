@@ -32,7 +32,7 @@ namespace NmtDock
         public DockConfig()
         {
             IconSize = 38;
-            BottomMargin = 6;
+            BottomMargin = 14;
             AutoHide = true;
             HideDelayMs = 450;
             ShowOnAllMonitors = true;
