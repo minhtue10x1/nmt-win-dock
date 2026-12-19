@@ -14,7 +14,14 @@ namespace NmtDock
         public const int WS_EX_NOACTIVATE = 0x08000000;
         public const int WS_EX_APPWINDOW = 0x00040000;
 
+        public const int GWL_STYLE = -16;
         public const int GWL_EXSTYLE = -20;
+        public const int WS_CAPTION = 0x00C00000;
+        public const int WS_THICKFRAME = 0x00040000;
+
+        public const int QUNS_BUSY = 2;
+        public const int QUNS_RUNNING_D3D_FULL_SCREEN = 3;
+        public const int QUNS_PRESENTATION_MODE = 4;
 
         public const int SW_HIDE = 0;
         public const int SW_SHOW = 5;
@@ -637,6 +644,9 @@ namespace NmtDock
             }
         }
 
+        [DllImport("shell32.dll")]
+        public static extern int SHQueryUserNotificationState(out int pquns);
+
         public static bool IsMonitorInFullscreen(System.Windows.Forms.Screen screen, System.Collections.Generic.HashSet<IntPtr> ownHandles)
         {
             IntPtr fg = GetForegroundWindow();
@@ -653,10 +663,25 @@ namespace NmtDock
             if (!GetWindowRect(fg, out r)) return false;
 
             var sb = screen.Bounds;
-            return r.Left <= sb.Left + 2 &&
-                   r.Top <= sb.Top + 2 &&
-                   r.Right >= sb.Right - 2 &&
-                   r.Bottom >= sb.Bottom - 2;
+            bool coversMonitor = r.Left <= sb.Left + 2 &&
+                                 r.Top <= sb.Top + 2 &&
+                                 r.Right >= sb.Right - 2 &&
+                                 r.Bottom >= sb.Bottom - 2;
+            if (!coversMonitor) return false;
+
+            // 1. Official Windows check for exclusive fullscreen games, fullscreen video (YouTube/VLC), or presentations
+            int quns;
+            if (SHQueryUserNotificationState(out quns) == 0 &&
+                (quns == QUNS_BUSY || quns == QUNS_RUNNING_D3D_FULL_SCREEN || quns == QUNS_PRESENTATION_MODE))
+            {
+                return true;
+            }
+
+            // 2. Borderless fullscreen (no caption AND no resizable thick frame) — normal maximized apps keep WS_CAPTION/WS_THICKFRAME
+            int style = GetWindowLong(fg, GWL_STYLE);
+            bool hasCaption = (style & WS_CAPTION) == WS_CAPTION;
+            bool hasThickFrame = (style & WS_THICKFRAME) != 0;
+            return !hasCaption && !hasThickFrame;
         }
 
         public static string GetForegroundInputLanguageCode()
