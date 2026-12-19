@@ -274,7 +274,7 @@ namespace NmtDock
             {
                 _snow.EnsureSize(w, h);
                 _snow.Draw(g, dark);
-                _snow.DrawTopSnowCap(g, w, dark);
+                _snow.DrawBottomSnowBank(g, w, h, dark);
             }
 
             Color fg = dark ? Color.FromArgb(250, 252, 255) : Color.FromArgb(20, 24, 34);

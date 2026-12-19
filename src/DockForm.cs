@@ -259,75 +259,67 @@ namespace NmtDock
             }
         }
 
-        public void DrawTopSnowCap(Graphics g, int width, bool darkTheme)
+        public void DrawBottomSnowBank(Graphics g, int width, int height, bool darkTheme)
         {
-            if (width < 24) return;
+            if (width < 24 || height < 16) return;
 
-            // Organic undulating puffy snowdrift mounds resting along the top edge of the glass pill
+            // Gentle, natural low snowdrift settled along the bottom edge of the glass pill
             using (var path = new GraphicsPath())
             {
-                path.AddLine(0, 0, width, 0);
-
-                // Right corner fade down
-                float step = 28f;
+                float step = 52f; // wider, calmer waves so it never looks overly bumpy
                 int segs = Math.Max(3, (int)Math.Ceiling((width - 12f) / step));
                 float segW = (width - 12f) / segs;
 
-                float curX = width - 4f;
-                float curY = 2.5f;
-                path.AddLine(width, 0, curX, curY);
+                path.AddLine(0, height, 0, height - 1.5f);
 
-                // Deterministic gentle wave mounds across the top edge (right -> left)
-                for (int i = segs - 1; i >= 0; i--)
+                float curX = 6f;
+                float curY = height - 2.6f;
+                path.AddLine(0, height - 1.5f, curX, curY);
+
+                for (int i = 0; i < segs; i++)
                 {
-                    float nextX = 6f + i * segW;
+                    float nextX = 6f + (i + 1) * segW;
                     float midX = (curX + nextX) * 0.5f;
-                    // Vary mound thickness naturally between 3.5px and 7.5px
-                    float moundDepth = 3.6f + (float)((Math.Sin(i * 1.9 + 0.6) + 1.0) * 1.85 + (Math.Cos(i * 3.1) + 1.0) * 0.55);
-                    float valleyDepth = 2.0f + (float)((Math.Sin(i * 2.7 + 1.2) + 1.0) * 0.85);
-                    if (i == 0) valleyDepth = 2.5f;
+
+                    // Gentle natural thickness: ~2.4px to ~4.8px max (calm, realistic snow bank)
+                    float crestH = 3.2f + (float)((Math.Sin(i * 1.45 + 0.5) + 1.0) * 0.75 + (Math.Cos(i * 2.3) + 1.0) * 0.25);
+                    float dipH = 2.4f + (float)((Math.Sin(i * 1.9 + 1.4) + 1.0) * 0.45);
+                    if (i == segs - 1) dipH = 2.5f;
+
+                    float crestY = height - crestH;
+                    float dipY = height - dipH;
 
                     path.AddBezier(
                         curX, curY,
-                        curX - segW * 0.28f, moundDepth,
-                        midX + segW * 0.12f, moundDepth,
-                        midX, moundDepth - 0.4f);
+                        curX + segW * 0.28f, crestY,
+                        midX - segW * 0.18f, crestY,
+                        midX, crestY + 0.2f);
                     path.AddBezier(
-                        midX, moundDepth - 0.4f,
-                        midX - segW * 0.18f, moundDepth,
-                        nextX + segW * 0.25f, valleyDepth,
-                        nextX, valleyDepth);
+                        midX, crestY + 0.2f,
+                        midX + segW * 0.22f, crestY,
+                        nextX - segW * 0.28f, dipY,
+                        nextX, dipY);
 
                     curX = nextX;
-                    curY = valleyDepth;
+                    curY = dipY;
                 }
 
-                path.AddLine(curX, curY, 0, 0);
+                path.AddLine(curX, curY, width, height - 1.5f);
+                path.AddLine(width, height - 1.5f, width, height);
                 path.CloseFigure();
 
-                // Soft subtle shadow underneath the snowdrift for cozy 3D depth
-                using (var shadowMatrix = new Matrix(1, 0, 0, 1, 0, 1.4f))
-                using (var shadowPath = (GraphicsPath)path.Clone())
-                {
-                    shadowPath.Transform(shadowMatrix);
-                    using (var sb = new SolidBrush(Color.FromArgb(darkTheme ? 48 : 28, 12, 22, 40)))
-                    {
-                        g.FillPath(sb, shadowPath);
-                    }
-                }
-
-                // Luminous frosty snow gradient (bright snow white at top -> icy translucent bottom)
-                Color snowTop = Color.FromArgb(darkTheme ? 235 : 245, 252, 254, 255);
-                Color snowBot = Color.FromArgb(darkTheme ? 155 : 195, 224, 238, 255);
-                using (var grad = new LinearGradientBrush(new RectangleF(0, 0, width, 9f), snowTop, snowBot, LinearGradientMode.Vertical))
+                // Soft frosted snow gradient (translucent frost at top edge -> bright crisp snow at bottom)
+                Color snowTop = Color.FromArgb(darkTheme ? 125 : 170, 224, 240, 255);
+                Color snowBot = Color.FromArgb(darkTheme ? 225 : 242, 252, 254, 255);
+                using (var grad = new LinearGradientBrush(new RectangleF(0, height - 7f, width, 7f), snowTop, snowBot, LinearGradientMode.Vertical))
                 {
                     g.FillPath(grad, path);
                 }
 
-                // Crisp bright snow highlight rim along the very top
-                using (var rimPen = new Pen(Color.FromArgb(220, 255, 255, 255), 1f))
+                // Delicate soft bottom snow rim highlight
+                using (var rimPen = new Pen(Color.FromArgb(darkTheme ? 190 : 230, 255, 255, 255), 1f))
                 {
-                    g.DrawLine(rimPen, 6, 0.5f, width - 6, 0.5f);
+                    g.DrawLine(rimPen, 6, height - 0.5f, width - 6, height - 0.5f);
                 }
             }
         }
@@ -686,7 +678,7 @@ namespace NmtDock
 
             _itemRects.Clear();
             int x = padX;
-            int iconY = (_dockHeight - iconSize) / 2 - 1;
+            int iconY = (_dockHeight - iconSize) / 2 + 1;
             for (int i = 0; i < appsCount; i++)
             {
                 _itemRects.Add(new Rectangle(x, iconY, iconSize, iconSize));
@@ -757,12 +749,12 @@ namespace NmtDock
                 g.FillRectangle(glaze, 0, 0, w, h);
             }
 
-            // Gentle falling snow particles + puffy snowdrifts resting on the top rim
+            // Gentle falling snow particles + natural low snowdrift settled on the bottom edge
             if (_config.SnowEffect)
             {
                 _snow.EnsureSize(w, h);
                 _snow.Draw(g, dark);
-                _snow.DrawTopSnowCap(g, w, dark);
+                _snow.DrawBottomSnowBank(g, w, h, dark);
             }
 
             // App icons + crisp zero-jitter pop on hover + running indicators
@@ -800,7 +792,7 @@ namespace NmtDock
                     float dotW = item.IsActive ? 16f : 5f;
                     float dotH = 3f;
                     float dotX = rect.X + (rect.Width - dotW) / 2f;
-                    float dotY = h - 5.5f;
+                    float dotY = 3.0f;
                     Color dotColor = item.IsActive
                         ? (dark ? Color.FromArgb(255, 118, 198, 255) : Color.FromArgb(255, 0, 103, 192))
                         : (dark ? Color.FromArgb(205, 235, 240, 248) : Color.FromArgb(170, 45, 55, 72));
