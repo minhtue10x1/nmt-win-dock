@@ -195,7 +195,7 @@ namespace NmtDock
             int notifW = 26;
 
             _pillWidth = padX + overflowW + 2 + langW + 2 + iconsBlockW + clockW + 4 + notifW + padX;
-            _pillHeight = Math.Max(48, _config.IconSize + 18);
+            _pillHeight = Math.Max(54, _config.IconSize + 24);
 
             int x = padX;
             _overflowRect = new Rectangle(x, 7, overflowW, _pillHeight - 14);

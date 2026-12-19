@@ -654,7 +654,7 @@ namespace NmtDock
             int iconSize = _config.IconSize;
             int iconSpacing = Math.Max(14, (int)(iconSize * 0.38f));
             int padX = 16;
-            int padY = 8;
+            int padY = 11;
 
             int appsCount = _items.Count;
             int appsWidth = appsCount > 0 ? (appsCount * iconSize + (appsCount - 1) * iconSpacing) : iconSize;
@@ -674,7 +674,7 @@ namespace NmtDock
 
             _effectiveIconSize = iconSize;
             _dockWidth = totalW;
-            _dockHeight = Math.Max(48, iconSize + padY * 2 + 2);
+            _dockHeight = Math.Max(54, iconSize + padY * 2 + 2);
 
             _itemRects.Clear();
             int x = padX;
