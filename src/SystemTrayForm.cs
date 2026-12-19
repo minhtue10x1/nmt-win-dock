@@ -464,7 +464,7 @@ namespace NmtDock
                 {
                     _tooltip.Hide();
                     var anchor = new Point(Left + _overflowRect.Left + _overflowRect.Width / 2, Top);
-                    NativeMethods.OpenWindowsHiddenTrayAsync(anchor, _screen);
+                    NativeMethods.OpenWindowsHiddenTrayAsync(anchor, _screen, _config.HideNativeTaskbar);
                 }
                 else if (_langRect.Contains(e.Location))
                 {

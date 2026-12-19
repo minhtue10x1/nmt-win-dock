@@ -37,6 +37,7 @@ namespace NmtDock
             _cursorPollTimer = new System.Windows.Forms.Timer { Interval = 70 };
             _cursorPollTimer.Tick += (s, e) =>
             {
+                if (_config.HideNativeTaskbar) NativeMethods.EnforceHiddenNativeTaskbar();
                 var own = CollectOwnHandles();
                 for (int i = 0; i < _docks.Count; i++) _docks[i].PollCursorForAutoHide(own);
             };

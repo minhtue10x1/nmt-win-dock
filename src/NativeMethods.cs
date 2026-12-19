@@ -475,10 +475,28 @@ namespace NmtDock
             SetWindowPos(overflow, HWND_TOPMOST, left, top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
         }
 
-        public static void OpenWindowsHiddenTrayAsync(System.Drawing.Point anchorCenterTop, System.Windows.Forms.Screen targetScreen)
+        private static volatile bool _openingOverflow = false;
+
+        public static void EnforceHiddenNativeTaskbar()
+        {
+            if (_openingOverflow) return;
+            IntPtr primary = FindWindow("Shell_TrayWnd", null);
+            if (primary != IntPtr.Zero && IsWindowVisible(primary))
+            {
+                ShowWindow(primary, SW_HIDE);
+            }
+            IntPtr secondary = IntPtr.Zero;
+            while ((secondary = FindWindowEx(IntPtr.Zero, secondary, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero)
+            {
+                if (IsWindowVisible(secondary)) ShowWindow(secondary, SW_HIDE);
+            }
+        }
+
+        public static void OpenWindowsHiddenTrayAsync(System.Drawing.Point anchorCenterTop, System.Windows.Forms.Screen targetScreen, bool nativeTaskbarHidden)
         {
             ThreadPool.QueueUserWorkItem(_ =>
             {
+                _openingOverflow = true;
                 try
                 {
                     IntPtr hTray = FindWindow("Shell_TrayWnd", null);
@@ -492,16 +510,12 @@ namespace NmtDock
                         return;
                     }
 
-                    bool wasHidden = !IsWindowVisible(hTray);
-                    int origExStyle = GetWindowLong(hTray, GWL_EXSTYLE);
-                    bool ghosted = false;
-
-                    // 1. If Shell_TrayWnd is hidden, wake it at 0% opacity (completely invisible!) so Windows opens the flyout with ZERO taskbar flash
-                    if (wasHidden)
+                    // 1. If native taskbar is hidden, keep it at 0% opacity (completely invisible!) while waking it
+                    if (nativeTaskbarHidden)
                     {
-                        SetWindowLong(hTray, GWL_EXSTYLE, origExStyle | WS_EX_LAYERED);
+                        int ex = GetWindowLong(hTray, GWL_EXSTYLE);
+                        if ((ex & WS_EX_LAYERED) == 0) SetWindowLong(hTray, GWL_EXSTYLE, ex | WS_EX_LAYERED);
                         SetLayeredWindowAttributes(hTray, 0, 0, LWA_ALPHA);
-                        ghosted = true;
                         ShowWindow(hTray, SW_SHOW);
                         Thread.Sleep(50);
                     }
@@ -533,8 +547,8 @@ namespace NmtDock
                         }
                     }
 
-                    // 3. Keep Shell_TrayWnd invisible while overflow is open, then hide & restore normal opacity once dismissed
-                    if (ghosted)
+                    // 3. Keep Shell_TrayWnd invisible while overflow is open, then re-hide once dismissed
+                    if (nativeTaskbarHidden)
                     {
                         if (overflow != IntPtr.Zero)
                         {
@@ -546,11 +560,13 @@ namespace NmtDock
                             }
                         }
                         ShowWindow(hTray, SW_HIDE);
-                        SetLayeredWindowAttributes(hTray, 0, 255, LWA_ALPHA);
-                        SetWindowLong(hTray, GWL_EXSTYLE, origExStyle);
                     }
                 }
                 catch { }
+                finally
+                {
+                    _openingOverflow = false;
+                }
             });
         }
 
@@ -594,10 +610,19 @@ namespace NmtDock
                     SHAppBarMessage(ABM_SETSTATE, ref abd);
                 }
 
-                if (primary != IntPtr.Zero) ShowWindow(primary, SW_HIDE);
+                if (primary != IntPtr.Zero)
+                {
+                    int ex = GetWindowLong(primary, GWL_EXSTYLE);
+                    SetWindowLong(primary, GWL_EXSTYLE, ex | WS_EX_LAYERED);
+                    SetLayeredWindowAttributes(primary, 0, 0, LWA_ALPHA);
+                    ShowWindow(primary, SW_HIDE);
+                }
                 IntPtr secondary = IntPtr.Zero;
                 while ((secondary = FindWindowEx(IntPtr.Zero, secondary, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero)
                 {
+                    int ex = GetWindowLong(secondary, GWL_EXSTYLE);
+                    SetWindowLong(secondary, GWL_EXSTYLE, ex | WS_EX_LAYERED);
+                    SetLayeredWindowAttributes(secondary, 0, 0, LWA_ALPHA);
                     ShowWindow(secondary, SW_HIDE);
                 }
             }
@@ -616,6 +641,12 @@ namespace NmtDock
                 IntPtr secondary = IntPtr.Zero;
                 while ((secondary = FindWindowEx(IntPtr.Zero, secondary, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero)
                 {
+                    int ex = GetWindowLong(secondary, GWL_EXSTYLE);
+                    if ((ex & WS_EX_LAYERED) != 0)
+                    {
+                        SetLayeredWindowAttributes(secondary, 0, 255, LWA_ALPHA);
+                        SetWindowLong(secondary, GWL_EXSTYLE, ex & ~WS_EX_LAYERED);
+                    }
                     ShowWindow(secondary, SW_SHOW);
                 }
 
