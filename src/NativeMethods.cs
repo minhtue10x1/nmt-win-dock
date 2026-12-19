@@ -225,10 +225,17 @@ namespace NmtDock
         [DllImport("dwmapi.dll")]
         public static extern int DwmQueryThumbnailSourceSize(IntPtr hThumbnail, out PSIZE pSize);
 
+        public const uint LWA_ALPHA = 0x00000002;
         public const uint SWP_NOSIZE = 0x0001;
         public const uint SWP_NOZORDER = 0x0004;
         public const uint SWP_NOACTIVATE = 0x0010;
         public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint crKey, byte bAlpha, uint dwFlags);
 
         [DllImport("user32.dll")]
         public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
@@ -486,50 +493,39 @@ namespace NmtDock
                     }
 
                     bool wasHidden = !IsWindowVisible(hTray);
-                    bool showedTemporarily = false;
+                    int origExStyle = GetWindowLong(hTray, GWL_EXSTYLE);
+                    bool ghosted = false;
 
-                    // 1. First try invoking WITHOUT unhiding Shell_TrayWnd (zero flash!)
-                    bool invoked = TryInvokeHiddenTrayButton(hTray);
+                    // 1. If Shell_TrayWnd is hidden, wake it at 0% opacity (completely invisible!) so Windows opens the flyout with ZERO taskbar flash
+                    if (wasHidden)
+                    {
+                        SetWindowLong(hTray, GWL_EXSTYLE, origExStyle | WS_EX_LAYERED);
+                        SetLayeredWindowAttributes(hTray, 0, 0, LWA_ALPHA);
+                        ghosted = true;
+                        ShowWindow(hTray, SW_SHOW);
+                        Thread.Sleep(50);
+                    }
+
+                    if (!TryInvokeHiddenTrayButton(hTray))
+                    {
+                        SendWinShortcut(VK_B);
+                        Thread.Sleep(70);
+                        keybd_event(VK_RETURN, 0, 0, UIntPtr.Zero);
+                        keybd_event(VK_RETURN, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+                    }
 
                     IntPtr overflow = IntPtr.Zero;
-                    if (invoked)
+                    for (int i = 0; i < 18; i++)
                     {
-                        for (int i = 0; i < 12; i++)
-                        {
-                            Thread.Sleep(25);
-                            overflow = FindVisibleOverflowWindow();
-                            if (overflow != IntPtr.Zero) break;
-                        }
+                        Thread.Sleep(25);
+                        overflow = FindVisibleOverflowWindow();
+                        if (overflow != IntPtr.Zero) break;
                     }
 
-                    // 2. If Shell_TrayWnd was hidden and overflow didn't appear, briefly wake Shell_TrayWnd
-                    if (overflow == IntPtr.Zero && wasHidden)
-                    {
-                        ShowWindow(hTray, SW_SHOW);
-                        showedTemporarily = true;
-                        Thread.Sleep(60);
-
-                        if (!TryInvokeHiddenTrayButton(hTray))
-                        {
-                            SendWinShortcut(VK_B);
-                            Thread.Sleep(70);
-                            keybd_event(VK_RETURN, 0, 0, UIntPtr.Zero);
-                            keybd_event(VK_RETURN, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
-                        }
-
-                        for (int i = 0; i < 16; i++)
-                        {
-                            Thread.Sleep(25);
-                            overflow = FindVisibleOverflowWindow();
-                            if (overflow != IntPtr.Zero) break;
-                        }
-                    }
-
-                    // 3. Snap the Windows Hidden Icons flyout right above the ^ button on the clicked monitor!
+                    // 2. Snap the Windows Hidden Icons flyout right above the ^ button on the clicked monitor!
                     if (overflow != IntPtr.Zero)
                     {
                         RepositionOverflowToMonitor(overflow, anchorCenterTop, targetScreen);
-                        // Re-apply once more after Win11 finishes its opening layout pass
                         Thread.Sleep(60);
                         if (IsWindowVisible(overflow))
                         {
@@ -537,37 +533,21 @@ namespace NmtDock
                         }
                     }
 
-                    if (showedTemporarily)
+                    // 3. Keep Shell_TrayWnd invisible while overflow is open, then hide & restore normal opacity once dismissed
+                    if (ghosted)
                     {
                         if (overflow != IntPtr.Zero)
                         {
-                            // Hide Shell_TrayWnd right away if overflow stays visible, or after it closes
-                            ShowWindow(hTray, SW_HIDE);
-                            Thread.Sleep(50);
-                            if (!IsWindowVisible(overflow))
+                            int waited = 0;
+                            while (IsWindowVisible(overflow) && waited < 30000)
                             {
-                                // Windows closed overflow when hTray hid — keep hTray until overflow closes
-                                ShowWindow(hTray, SW_SHOW);
-                                TryInvokeHiddenTrayButton(hTray);
-                                Thread.Sleep(120);
-                                overflow = FindVisibleOverflowWindow();
-                                if (overflow != IntPtr.Zero)
-                                {
-                                    RepositionOverflowToMonitor(overflow, anchorCenterTop, targetScreen);
-                                    int waited = 0;
-                                    while (IsWindowVisible(overflow) && waited < 30000)
-                                    {
-                                        Thread.Sleep(150);
-                                        waited += 150;
-                                    }
-                                }
-                                ShowWindow(hTray, SW_HIDE);
+                                Thread.Sleep(150);
+                                waited += 150;
                             }
                         }
-                        else
-                        {
-                            ShowWindow(hTray, SW_HIDE);
-                        }
+                        ShowWindow(hTray, SW_HIDE);
+                        SetLayeredWindowAttributes(hTray, 0, 255, LWA_ALPHA);
+                        SetWindowLong(hTray, GWL_EXSTYLE, origExStyle);
                     }
                 }
                 catch { }
@@ -623,7 +603,16 @@ namespace NmtDock
             }
             else
             {
-                if (primary != IntPtr.Zero) ShowWindow(primary, SW_SHOW);
+                if (primary != IntPtr.Zero)
+                {
+                    int ex = GetWindowLong(primary, GWL_EXSTYLE);
+                    if ((ex & WS_EX_LAYERED) != 0)
+                    {
+                        SetLayeredWindowAttributes(primary, 0, 255, LWA_ALPHA);
+                        SetWindowLong(primary, GWL_EXSTYLE, ex & ~WS_EX_LAYERED);
+                    }
+                    ShowWindow(primary, SW_SHOW);
+                }
                 IntPtr secondary = IntPtr.Zero;
                 while ((secondary = FindWindowEx(IntPtr.Zero, secondary, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero)
                 {
