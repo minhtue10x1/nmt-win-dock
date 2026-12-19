@@ -794,8 +794,8 @@ namespace NmtDock
                     float dotX = rect.X + (rect.Width - dotW) / 2f;
                     float dotY = 3.0f;
                     Color dotColor = item.IsActive
-                        ? (dark ? Color.FromArgb(255, 118, 198, 255) : Color.FromArgb(255, 0, 103, 192))
-                        : (dark ? Color.FromArgb(205, 235, 240, 248) : Color.FromArgb(170, 45, 55, 72));
+                        ? (dark ? Color.FromArgb(255, 255, 176, 66) : Color.FromArgb(255, 232, 122, 24))
+                        : (dark ? Color.FromArgb(210, 255, 206, 130) : Color.FromArgb(195, 210, 120, 42));
 
                     using (var dp = DockPaintHelper.RoundedRect(new RectangleF(dotX, dotY, dotW, dotH), 1.5f))
                     using (var db = new SolidBrush(dotColor))
