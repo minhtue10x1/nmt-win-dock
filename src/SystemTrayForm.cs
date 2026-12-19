@@ -262,9 +262,9 @@ namespace NmtDock
                 g.DrawLine(pen, 8, 0.5f, w - 8, 0.5f);
             }
 
-            // Ultra-light top-down sheen so the live Acrylic blur stays crystal clear
-            Color sheenTop = dark ? Color.FromArgb(10, 255, 255, 255) : Color.FromArgb(18, 255, 255, 255);
-            Color sheenBot = Color.FromArgb(0, 0, 0, 0);
+            // Translucent Liquid Glass tint over live DWM blur (clearly shows blurred content behind)
+            Color sheenTop = dark ? Color.FromArgb(46, 26, 30, 40) : Color.FromArgb(72, 248, 250, 255);
+            Color sheenBot = dark ? Color.FromArgb(32, 16, 18, 24) : Color.FromArgb(50, 236, 242, 250);
             using (var glaze = new LinearGradientBrush(new Rectangle(0, 0, w, h), sheenTop, sheenBot, LinearGradientMode.Vertical))
             {
                 g.FillRectangle(glaze, 0, 0, w, h);

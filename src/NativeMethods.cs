@@ -388,14 +388,14 @@ namespace NmtDock
             int borderColor = darkTheme ? 0x0078726E : 0x00F4F2F0;
             DwmSetWindowAttribute(hWnd, DWMWA_BORDER_COLOR, ref borderColor, sizeof(int));
 
-            // Real-time GPU Acrylic frosted glass blur behind window (ultra-clear translucent glass)
-            // GradientColor is 0xAABBGGRR — low alpha lets background show through clearly blurred
-            uint tint = darkTheme ? 0x161A1816U : 0x24FFFFFFU;
+            // Real-time GPU frosted glass blur behind window.
+            // Note: ACCENT_ENABLE_BLURBEHIND (3) stays live even when the dock is inactive (WS_EX_NOACTIVATE),
+            // whereas ACCENT_ENABLE_ACRYLICBLURBEHIND (4) falls back to a solid opaque color on inactive windows in Win11.
             var accent = new AccentPolicy
             {
-                AccentState = 4, // ACCENT_ENABLE_ACRYLICBLURBEHIND
-                AccentFlags = 2,
-                GradientColor = tint,
+                AccentState = 3, // ACCENT_ENABLE_BLURBEHIND
+                AccentFlags = 0,
+                GradientColor = 0,
                 AnimationId = 0
             };
 

@@ -189,6 +189,10 @@ namespace NmtDock
         private void RenderPreviews(Graphics g)
         {
             bool dark = _darkTheme;
+            using (var bg = new SolidBrush(dark ? Color.FromArgb(76, 18, 20, 28) : Color.FromArgb(95, 246, 248, 255)))
+            {
+                g.FillRectangle(bg, 0, 0, Width, Height);
+            }
             Color fg = dark ? Color.FromArgb(248, 250, 255) : Color.FromArgb(20, 24, 34);
             Color cardBg = dark ? Color.FromArgb(24, 255, 255, 255) : Color.FromArgb(46, 255, 255, 255);
             Color cardHover = dark ? Color.FromArgb(48, 255, 255, 255) : Color.FromArgb(85, 255, 255, 255);

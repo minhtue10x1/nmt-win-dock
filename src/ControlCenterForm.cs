@@ -168,8 +168,16 @@ namespace NmtDock
             Color cardHover = dark ? Color.FromArgb(54, 255, 255, 255) : Color.FromArgb(95, 255, 255, 255);
             Color accent = Color.FromArgb(255, 68, 152, 255);
 
+            // Translucent glass tint over live DWM blur
+            Color bgTop = dark ? Color.FromArgb(88, 22, 25, 34) : Color.FromArgb(110, 246, 248, 254);
+            Color bgBot = dark ? Color.FromArgb(72, 14, 16, 22) : Color.FromArgb(90, 236, 240, 248);
+            using (var bgGrad = new LinearGradientBrush(new Rectangle(0, 0, Width, Height), bgTop, bgBot, LinearGradientMode.Vertical))
+            {
+                g.FillRectangle(bgGrad, 0, 0, Width, Height);
+            }
+
             // Top specular highlight
-            using (var pen = new Pen(dark ? Color.FromArgb(44, 255, 255, 255) : Color.FromArgb(140, 255, 255, 255), 1f))
+            using (var pen = new Pen(dark ? Color.FromArgb(62, 255, 255, 255) : Color.FromArgb(155, 255, 255, 255), 1f))
             {
                 g.DrawLine(pen, 8, 0.5f, Width - 8, 0.5f);
             }

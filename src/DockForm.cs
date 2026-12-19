@@ -92,6 +92,10 @@ namespace NmtDock
                 {
                     DockPaintHelper.PaintWithAlphaDIB(hdc, ClientSize.Width, ClientSize.Height, g =>
                     {
+                        using (var bg = new SolidBrush(_darkTheme ? Color.FromArgb(72, 20, 22, 30) : Color.FromArgb(95, 248, 250, 255)))
+                        {
+                            g.FillRectangle(bg, 0, 0, ClientSize.Width, ClientSize.Height);
+                        }
                         Color fg = _darkTheme ? Color.FromArgb(248, 250, 255) : Color.FromArgb(20, 24, 34);
                         using (var font = new Font("Segoe UI Variable Text", 8.5f, FontStyle.Regular))
                         using (var brush = new SolidBrush(fg))
@@ -741,9 +745,9 @@ namespace NmtDock
                 g.DrawLine(sheenPen, 8, 0.5f, w - 8, 0.5f);
             }
 
-            // Ultra-light top-down sheen so the live Acrylic blur stays crystal clear
-            Color glazeTop = dark ? Color.FromArgb(10, 255, 255, 255) : Color.FromArgb(18, 255, 255, 255);
-            Color glazeBot = Color.FromArgb(0, 0, 0, 0);
+            // Translucent Liquid Glass tint over live DWM blur (clearly shows blurred content behind)
+            Color glazeTop = dark ? Color.FromArgb(46, 26, 30, 40) : Color.FromArgb(72, 248, 250, 255);
+            Color glazeBot = dark ? Color.FromArgb(32, 16, 18, 24) : Color.FromArgb(50, 236, 242, 250);
             using (var glaze = new LinearGradientBrush(new Rectangle(0, 0, w, h), glazeTop, glazeBot, LinearGradientMode.Vertical))
             {
                 g.FillRectangle(glaze, 0, 0, w, h);
