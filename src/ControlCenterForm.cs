@@ -26,7 +26,8 @@ namespace NmtDock
         private Rectangle _muteBtnRect;
         private Rectangle _sliderRect;
         private readonly Rectangle[] _tileRects = new Rectangle[6];
-        private int _hoverTile = -1; // -1 none, -2 mute, -3 slider, 0..5 tiles
+        private readonly Rectangle[] _powerRects = new Rectangle[3]; // 0=Sleep, 1=Restart, 2=Shutdown
+        private int _hoverTile = -1; // -1 none, -2 mute, -3 slider, 0..5 tiles, 10..12 power
         private bool _draggingSlider = false;
 
         public ControlCenterForm(
@@ -44,7 +45,7 @@ namespace NmtDock
             ShowInTaskbar = false;
             TopMost = true;
             StartPosition = FormStartPosition.Manual;
-            Size = new Size(312, 318);
+            Size = new Size(312, 362);
             BackColor = Color.Black;
 
             BuildLayoutRects();
@@ -79,6 +80,15 @@ namespace NmtDock
             {
                 _tileRects[r * 2] = new Rectangle(x1, y0 + r * 44, tw, th);
                 _tileRects[r * 2 + 1] = new Rectangle(x2, y0 + r * 44, tw, th);
+            }
+
+            // Bottom Power Row (Sleep | Restart | Shut down)
+            int py = y0 + 3 * 44 + 4;
+            int pw = 88;
+            int pgap = 8;
+            for (int i = 0; i < 3; i++)
+            {
+                _powerRects[i] = new Rectangle(16 + i * (pw + pgap), py, pw, 34);
             }
         }
 
@@ -299,6 +309,32 @@ namespace NmtDock
                         g.DrawString(tiles[i].Label, fLbl, bTxt, new RectangleF(r.Left + 32, r.Top, r.Width - 36, r.Height), sfL);
                     }
                 }
+
+                // 5. Power Row (Sleep | Restart | Shut down)
+                var powerBtns = new[]
+                {
+                    new { Glyph = "\uE708", Label = "Sleep", HoverBg = cardHover },
+                    new { Glyph = "\uE777", Label = "Restart", HoverBg = Color.FromArgb(190, 224, 140, 36) },
+                    new { Glyph = "\uE7E8", Label = "Shut down", HoverBg = Color.FromArgb(210, 214, 58, 58) }
+                };
+                for (int i = 0; i < 3; i++)
+                {
+                    var r = _powerRects[i];
+                    bool isH = (_hoverTile == 10 + i);
+                    Color bg = isH ? powerBtns[i].HoverBg : cardBg;
+                    Color txtColor = (isH && i > 0) ? Color.White : fg;
+
+                    using (var p = DockPaintHelper.RoundedRect(r, 9f))
+                    using (var b = new SolidBrush(bg))
+                    {
+                        g.FillPath(b, p);
+                    }
+                    using (var bTxt = new SolidBrush(txtColor))
+                    {
+                        g.DrawString(powerBtns[i].Glyph, fGlyph, bTxt, new RectangleF(r.Left + 7, r.Top, 18, r.Height), sfL);
+                        g.DrawString(powerBtns[i].Label, fLbl, bTxt, new RectangleF(r.Left + 25, r.Top, r.Width - 27, r.Height), sfL);
+                    }
+                }
             }
         }
 
@@ -309,6 +345,10 @@ namespace NmtDock
             for (int i = 0; i < _tileRects.Length; i++)
             {
                 if (_tileRects[i].Contains(p)) return i;
+            }
+            for (int i = 0; i < _powerRects.Length; i++)
+            {
+                if (_powerRects[i].Contains(p)) return 10 + i;
             }
             return -1;
         }
@@ -372,6 +412,29 @@ namespace NmtDock
             {
                 Hide();
                 if (_onOpenSettings != null) _onOpenSettings();
+            }
+            else if (hit == 10)
+            {
+                Hide();
+                try { Application.SetSuspendState(PowerState.Suspend, false, false); } catch { }
+            }
+            else if (hit == 11)
+            {
+                Hide();
+                if (MessageBox.Show("Restart your PC now?", "NmtDock Power", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                {
+                    NativeMethods.SetNativeTaskbarVisible(true);
+                    try { Process.Start(new ProcessStartInfo("shutdown.exe", "/r /t 0") { CreateNoWindow = true, UseShellExecute = false }); } catch { }
+                }
+            }
+            else if (hit == 12)
+            {
+                Hide();
+                if (MessageBox.Show("Shut down your PC now?", "NmtDock Power", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+                {
+                    NativeMethods.SetNativeTaskbarVisible(true);
+                    try { Process.Start(new ProcessStartInfo("shutdown.exe", "/s /t 0") { CreateNoWindow = true, UseShellExecute = false }); } catch { }
+                }
             }
         }
 

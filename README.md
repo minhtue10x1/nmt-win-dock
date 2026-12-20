@@ -17,7 +17,7 @@ A tiny, native, macOS/Windows-11-inspired **Liquid Glass** floating dock built i
   - **Battery**: Crisp battery level + charging glyph + single-line `%` indicator on laptops.
   - **Clock & Date**: 2-line Windows 11-style clock (`HH:mm` or `HH:mm:ss`) and full date (`dd/MM/yyyy`).
   - **Notifications & Calendar**: Bell icon to open Windows Notification Center (`Win + N`).
-  - **Frosted Glass Control Center**: Click the right pill to open a floating glass Control Center with a macOS-style pill volume slider, network/power summary, Win Quick Settings (`Win + A`), Show Desktop (`Win + D`), Task Manager, Lock PC, Windows Taskbar toggle, and Dock Settings.
+  - **Frosted Glass Control Center**: Click the right pill to open a floating glass Control Center with a macOS-style pill volume slider, network/power summary, Win Quick Settings (`Win + A`), Show Desktop (`Win + D`), Task Manager, Lock PC, Windows Taskbar toggle, Dock Settings, and a **Power bar** (**Sleep**, **Restart**, **Shut down** with confirmation).
 
 ### Full Windows Taskbar Replacement
 - **Live Window Previews**: Hover over any running app to see real-time GPU-accelerated **DWM Live Thumbnails** (`DwmRegisterThumbnail`) for all open windows, with 1-click focus and close (`×`) buttons.
