@@ -14,6 +14,8 @@ namespace NmtDock
         private readonly Action _onConfigChanged;
         private readonly Action _onVolumeChanged;
         private readonly Timer _refreshTimer;
+        private readonly Timer _snowTimer;
+        private readonly SnowField _snow;
 
         private int _vol = 50;
         private bool _muted = false;
@@ -58,6 +60,15 @@ namespace NmtDock
 
             _refreshTimer = new Timer { Interval = 1000 };
             _refreshTimer.Tick += (s, e) => { if (Visible) { RefreshState(); Invalidate(); } };
+
+            _snow = new SnowField(0x7C23);
+            _snowTimer = new Timer { Interval = 45 };
+            _snowTimer.Tick += (s, e) =>
+            {
+                if (!Visible || !_config.SnowEffect) { _snowTimer.Stop(); return; }
+                _snow.Step(ClientSize.Width, ClientSize.Height);
+                Invalidate();
+            };
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -101,6 +112,7 @@ namespace NmtDock
             Location = new Point(left, top);
 
             _refreshTimer.Start();
+            if (_config.SnowEffect) _snowTimer.Start();
             Show();
             Activate();
             Invalidate();
@@ -109,7 +121,11 @@ namespace NmtDock
         protected override void OnVisibleChanged(EventArgs e)
         {
             base.OnVisibleChanged(e);
-            if (!Visible) _refreshTimer.Stop();
+            if (!Visible)
+            {
+                _refreshTimer.Stop();
+                _snowTimer.Stop();
+            }
         }
 
         private void RefreshState()
@@ -178,21 +194,36 @@ namespace NmtDock
             Color cardHover = dark ? Color.FromArgb(54, 255, 255, 255) : Color.FromArgb(95, 255, 255, 255);
             Color accent = Color.FromArgb(255, 68, 152, 255);
 
-            // Translucent glass tint over live DWM blur
-            Color bgTop = dark ? Color.FromArgb(88, 22, 25, 34) : Color.FromArgb(110, 246, 248, 254);
-            Color bgBot = dark ? Color.FromArgb(72, 14, 16, 22) : Color.FromArgb(90, 236, 240, 248);
+            // Translucent winter-tinted frosted glass over live DWM blur
+            Color bgTop = dark
+                ? (_config.SnowEffect ? Color.FromArgb(118, 18, 26, 40) : Color.FromArgb(88, 22, 25, 34))
+                : Color.FromArgb(118, 244, 248, 255);
+            Color bgBot = dark
+                ? (_config.SnowEffect ? Color.FromArgb(98, 12, 18, 30) : Color.FromArgb(72, 14, 16, 22))
+                : Color.FromArgb(96, 232, 240, 252);
             using (var bgGrad = new LinearGradientBrush(new Rectangle(0, 0, Width, Height), bgTop, bgBot, LinearGradientMode.Vertical))
             {
                 g.FillRectangle(bgGrad, 0, 0, Width, Height);
             }
 
-            // Top specular highlight
-            using (var pen = new Pen(dark ? Color.FromArgb(62, 255, 255, 255) : Color.FromArgb(155, 255, 255, 255), 1f))
+            // Gentle winter snow particles + soft bottom snowdrift inside Control Center
+            if (_config.SnowEffect)
+            {
+                _snow.EnsureSize(Width, Height);
+                _snow.Draw(g, dark);
+                _snow.DrawBottomSnowBank(g, Width, Height, dark);
+            }
+
+            // Top icy specular highlight
+            Color topRim = _config.SnowEffect
+                ? (dark ? Color.FromArgb(88, 210, 235, 255) : Color.FromArgb(180, 255, 255, 255))
+                : (dark ? Color.FromArgb(62, 255, 255, 255) : Color.FromArgb(155, 255, 255, 255));
+            using (var pen = new Pen(topRim, 1f))
             {
                 g.DrawLine(pen, 8, 0.5f, Width - 8, 0.5f);
             }
 
-            // 1. Header: Large crisp Clock + Date
+            // 1. Header: Large crisp Clock + Date (plus subtle winter snowflake accent)
             using (var fClock = new Font("Segoe UI Variable Display", 20f, FontStyle.Bold))
             using (var fDate = new Font("Segoe UI Variable Text", 8.8f, FontStyle.Regular))
             using (var bFg = new SolidBrush(fg))
@@ -200,6 +231,16 @@ namespace NmtDock
             {
                 g.DrawString(DateTime.Now.ToString("HH:mm:ss"), fClock, bFg, 16, 12);
                 g.DrawString(DateTime.Now.ToString("dddd, dd MMMM yyyy"), fDate, bSub, 18, 46);
+            }
+
+            if (_config.SnowEffect)
+            {
+                using (var fFlake = new Font("Segoe UI Symbol", 14f, FontStyle.Regular))
+                using (var bFlake = new SolidBrush(dark ? Color.FromArgb(120, 195, 230, 255) : Color.FromArgb(130, 90, 155, 225)))
+                using (var sfR = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
+                {
+                    g.DrawString("❄", fFlake, bFlake, new RectangleF(Width - 52, 14, 36, 32), sfR);
+                }
             }
 
             // 2. Status Pill Card (Network + Power)
@@ -262,7 +303,9 @@ namespace NmtDock
             {
                 var fillRect = new RectangleF(trackRect.X, trackRect.Y, fillW, trackRect.Height);
                 using (var fp = DockPaintHelper.RoundedRect(fillRect, 8f))
-                using (var fb = new SolidBrush(dark ? Color.FromArgb(235, 245, 248, 255) : accent))
+                using (var fb = _config.SnowEffect
+                    ? (Brush)new LinearGradientBrush(fillRect, Color.FromArgb(235, 168, 220, 255), Color.FromArgb(245, 245, 252, 255), LinearGradientMode.Horizontal)
+                    : new SolidBrush(dark ? Color.FromArgb(235, 245, 248, 255) : accent))
                 {
                     g.FillPath(fb, fp);
                 }
@@ -440,7 +483,12 @@ namespace NmtDock
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) _refreshTimer.Dispose();
+            if (disposing)
+            {
+                _refreshTimer.Dispose();
+                _snowTimer.Stop();
+                _snowTimer.Dispose();
+            }
             base.Dispose(disposing);
         }
     }
