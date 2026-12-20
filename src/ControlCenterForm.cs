@@ -21,15 +21,19 @@ namespace NmtDock
         private bool _muted = false;
         private bool _netUp = true;
         private bool _isEth = false;
+        private string _wifiName = null;
+        private string _btDevices = null;
         private bool _hasBattery = false;
         private int _batPct = 100;
         private bool _batCharging = false;
 
+        private Rectangle _wifiCardRect;
+        private Rectangle _btCardRect;
         private Rectangle _muteBtnRect;
         private Rectangle _sliderRect;
         private readonly Rectangle[] _tileRects = new Rectangle[6];
         private readonly Rectangle[] _powerRects = new Rectangle[3]; // 0=Sleep, 1=Restart, 2=Shutdown
-        private int _hoverTile = -1; // -1 none, -2 mute, -3 slider, 0..5 tiles, 10..12 power
+        private int _hoverTile = -1; // -1 none, -2 mute, -3 slider, -4 wifi, -5 bt, 0..5 tiles, 10..12 power
         private bool _draggingSlider = false;
 
         public ControlCenterForm(
@@ -47,7 +51,7 @@ namespace NmtDock
             ShowInTaskbar = false;
             TopMost = true;
             StartPosition = FormStartPosition.Manual;
-            Size = new Size(312, 362);
+            Size = new Size(312, 378);
             BackColor = Color.Black;
 
             BuildLayoutRects();
@@ -79,14 +83,17 @@ namespace NmtDock
 
         private void BuildLayoutRects()
         {
-            _muteBtnRect = new Rectangle(24, 128, 32, 32);
-            _sliderRect = new Rectangle(64, 132, 222, 24);
+            _wifiCardRect = new Rectangle(16, 72, 136, 46);
+            _btCardRect = new Rectangle(160, 72, 136, 46);
+
+            _muteBtnRect = new Rectangle(24, 140, 32, 32);
+            _sliderRect = new Rectangle(64, 144, 222, 24);
 
             int tw = 136;
             int th = 38;
             int x1 = 16;
             int x2 = 160;
-            int y0 = 180;
+            int y0 = 192;
             for (int r = 0; r < 3; r++)
             {
                 _tileRects[r * 2] = new Rectangle(x1, y0 + r * 44, tw, th);
@@ -151,6 +158,9 @@ namespace NmtDock
                 }
             }
             catch { _netUp = true; }
+
+            _wifiName = ConnectivityHelper.GetConnectedWifiName();
+            _btDevices = ConnectivityHelper.GetConnectedBluetoothDevices();
 
             PowerStatus ps = SystemInformation.PowerStatus;
             _hasBattery = ps.BatteryChargeStatus != BatteryChargeStatus.NoSystemBattery;
@@ -235,42 +245,76 @@ namespace NmtDock
 
             if (_config.SnowEffect)
             {
-                using (var fFlake = new Font("Segoe UI Symbol", 14f, FontStyle.Regular))
+                using (var fFlake = new Font("Segoe UI Symbol", 13f, FontStyle.Regular))
                 using (var bFlake = new SolidBrush(dark ? Color.FromArgb(120, 195, 230, 255) : Color.FromArgb(130, 90, 155, 225)))
                 using (var sfR = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
                 {
-                    g.DrawString("❄", fFlake, bFlake, new RectangleF(Width - 52, 14, 36, 32), sfR);
+                    g.DrawString("❄", fFlake, bFlake, new RectangleF(Width - 52, 12, 36, 26), sfR);
                 }
             }
 
-            // 2. Status Pill Card (Network + Power)
-            var statusCard = new Rectangle(16, 72, Width - 32, 34);
-            using (var p = DockPaintHelper.RoundedRect(statusCard, 10f))
-            using (var b = new SolidBrush(cardBg))
-            {
-                g.FillPath(b, p);
-            }
-
-            using (var fGlyph = new Font("Segoe Fluent Icons", 10.5f))
-            using (var fTxt = new Font("Segoe UI Variable Text", 8.5f))
-            using (var bFg = new SolidBrush(fg))
-            using (var bSub = new SolidBrush(subFg))
-            using (var sfL = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center })
+            // Battery / Power badge in top-right header
+            using (var fPwr = new Font("Segoe UI Variable Small", 8f, FontStyle.Regular))
+            using (var bPwr = new SolidBrush(subFg))
             using (var sfR = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
             {
-                string netGlyph = !_netUp ? "\uF384" : (_isEth ? "\uE839" : "\uE701");
-                string netText = !_netUp ? "Offline" : (_isEth ? "Ethernet" : "Wi-Fi");
-                g.DrawString(netGlyph, fGlyph, bFg, new RectangleF(statusCard.Left + 10, statusCard.Top, 20, statusCard.Height), sfL);
-                g.DrawString(netText, fTxt, bFg, new RectangleF(statusCard.Left + 32, statusCard.Top, 100, statusCard.Height), sfL);
-
                 string pwrText = _hasBattery
-                    ? (_batPct + "%" + (_batCharging ? " Charging" : ""))
+                    ? (_batPct + "%" + (_batCharging ? " ⚡" : ""))
                     : "AC Power";
-                g.DrawString(pwrText, fTxt, bSub, new RectangleF(statusCard.Left + 130, statusCard.Top, statusCard.Width - 142, statusCard.Height), sfR);
+                g.DrawString(pwrText, fPwr, bPwr, new RectangleF(Width - 110, 44, 94, 18), sfR);
+            }
+
+            // 2. Connectivity Cards (Wi-Fi + Bluetooth with exact connected names!)
+            using (var fGlyph = new Font("Segoe Fluent Icons", 11.5f))
+            using (var fTitle = new Font("Segoe UI Variable Text", 8.2f, FontStyle.Bold))
+            using (var fSub = new Font("Segoe UI Variable Small", 7.8f, FontStyle.Regular))
+            using (var sfL = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+            {
+                // Left Card: Wi-Fi / Ethernet
+                bool wifiConnected = _netUp && (!string.IsNullOrEmpty(_wifiName) || _isEth);
+                Color wifiBg = _hoverTile == -4 ? cardHover : cardBg;
+                using (var p = DockPaintHelper.RoundedRect(_wifiCardRect, 11f))
+                using (var b = new SolidBrush(wifiBg))
+                {
+                    g.FillPath(b, p);
+                }
+                string netGlyph = !_netUp ? "\uF384" : (_isEth && string.IsNullOrEmpty(_wifiName) ? "\uE839" : "\uE701");
+                string netTitle = _isEth && string.IsNullOrEmpty(_wifiName) ? "Ethernet" : "Wi-Fi";
+                string netSub = !_netUp ? "Offline" : (!string.IsNullOrEmpty(_wifiName) ? _wifiName : "Connected");
+                Color wifiIconColor = wifiConnected ? Color.FromArgb(255, 110, 192, 255) : subFg;
+
+                using (var bIcon = new SolidBrush(wifiIconColor))
+                using (var bFg = new SolidBrush(fg))
+                using (var bSub = new SolidBrush(subFg))
+                {
+                    g.DrawString(netGlyph, fGlyph, bIcon, new RectangleF(_wifiCardRect.Left + 9, _wifiCardRect.Top, 22, _wifiCardRect.Height), sfL);
+                    g.DrawString(netTitle, fTitle, bFg, new RectangleF(_wifiCardRect.Left + 34, _wifiCardRect.Top + 6, _wifiCardRect.Width - 40, 16), sfL);
+                    g.DrawString(netSub, fSub, bSub, new RectangleF(_wifiCardRect.Left + 34, _wifiCardRect.Top + 23, _wifiCardRect.Width - 40, 16), sfL);
+                }
+
+                // Right Card: Bluetooth
+                bool btConnected = !string.IsNullOrEmpty(_btDevices);
+                Color btBg = _hoverTile == -5 ? cardHover : cardBg;
+                using (var p = DockPaintHelper.RoundedRect(_btCardRect, 11f))
+                using (var b = new SolidBrush(btBg))
+                {
+                    g.FillPath(b, p);
+                }
+                Color btIconColor = btConnected ? Color.FromArgb(255, 110, 192, 255) : subFg;
+                string btSub = btConnected ? _btDevices : "Not connected";
+
+                using (var bIcon = new SolidBrush(btIconColor))
+                using (var bFg = new SolidBrush(fg))
+                using (var bSub = new SolidBrush(subFg))
+                {
+                    g.DrawString("\uE702", fGlyph, bIcon, new RectangleF(_btCardRect.Left + 9, _btCardRect.Top, 22, _btCardRect.Height), sfL);
+                    g.DrawString("Bluetooth", fTitle, bFg, new RectangleF(_btCardRect.Left + 34, _btCardRect.Top + 6, _btCardRect.Width - 40, 16), sfL);
+                    g.DrawString(btSub, fSub, bSub, new RectangleF(_btCardRect.Left + 34, _btCardRect.Top + 23, _btCardRect.Width - 40, 16), sfL);
+                }
             }
 
             // 3. macOS Pill Volume Card
-            var volCard = new Rectangle(16, 114, Width - 32, 56);
+            var volCard = new Rectangle(16, 126, Width - 32, 56);
             using (var p = DockPaintHelper.RoundedRect(volCard, 12f))
             using (var b = new SolidBrush(cardBg))
             {
@@ -383,6 +427,8 @@ namespace NmtDock
 
         private int HitTest(Point p)
         {
+            if (_wifiCardRect.Contains(p)) return -4;
+            if (_btCardRect.Contains(p)) return -5;
             if (_muteBtnRect.Contains(p)) return -2;
             if (_sliderRect.Contains(p)) return -3;
             for (int i = 0; i < _tileRects.Length; i++)
@@ -427,7 +473,17 @@ namespace NmtDock
         {
             if (e.Button != MouseButtons.Left) return;
             int hit = HitTest(e.Location);
-            if (hit == -2)
+            if (hit == -4)
+            {
+                Hide();
+                try { Process.Start("ms-settings:network-wifi"); } catch { }
+            }
+            else if (hit == -5)
+            {
+                Hide();
+                try { Process.Start("ms-settings:bluetooth"); } catch { }
+            }
+            else if (hit == -2)
             {
                 AudioHelper.ToggleMute();
                 RefreshState();

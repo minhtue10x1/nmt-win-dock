@@ -32,6 +32,9 @@ namespace NmtDock
         private bool _cachedMuted = false;
         private bool _cachedNetworkUp = true;
         private bool _cachedIsEthernet = false;
+        private string _cachedWifiName = null;
+        private string _cachedBtDevices = null;
+        private DateTime _lastConnPoll = DateTime.MinValue;
         private bool _hasBattery = false;
         private int _batteryPercent = 100;
         private bool _batteryCharging = false;
@@ -164,6 +167,16 @@ namespace NmtDock
             }
             catch { _cachedNetworkUp = true; }
 
+            // Poll Wi-Fi SSID and connected Bluetooth devices every 5 seconds (ultra-low overhead)
+            bool hadBt = !string.IsNullOrEmpty(_cachedBtDevices);
+            if ((DateTime.UtcNow - _lastConnPoll).TotalSeconds >= 5)
+            {
+                _lastConnPoll = DateTime.UtcNow;
+                _cachedWifiName = ConnectivityHelper.GetConnectedWifiName();
+                _cachedBtDevices = ConnectivityHelper.GetConnectedBluetoothDevices();
+            }
+            bool hasBt = !string.IsNullOrEmpty(_cachedBtDevices);
+
             PowerStatus ps = SystemInformation.PowerStatus;
             bool hadBattery = _hasBattery;
             _hasBattery = ps.BatteryChargeStatus != BatteryChargeStatus.NoSystemBattery;
@@ -175,12 +188,13 @@ namespace NmtDock
 
             string sig = DateTime.Now.ToString(_config.ShowClockSeconds ? "HH:mm:ss" : "HH:mm")
                 + "|" + _inputLang + "|" + _batteryPercent + "|" + _batteryCharging
-                + "|" + _cachedVolume + "|" + _cachedMuted + "|" + _cachedNetworkUp + "|" + _cachedIsEthernet;
+                + "|" + _cachedVolume + "|" + _cachedMuted + "|" + _cachedNetworkUp + "|" + _cachedIsEthernet
+                + "|" + (_cachedWifiName ?? "") + "|" + (_cachedBtDevices ?? "");
 
-            if (sig != _lastStateSig || hadBattery != _hasBattery)
+            if (sig != _lastStateSig || hadBattery != _hasBattery || hadBt != hasBt)
             {
                 _lastStateSig = sig;
-                if (hadBattery != _hasBattery) RecalcLayoutAndPosition();
+                if (hadBattery != _hasBattery || hadBt != hasBt) RecalcLayoutAndPosition();
                 if (_revealProgress > 0.05f && IsHandleCreated) Invalidate();
             }
         }
@@ -190,7 +204,8 @@ namespace NmtDock
             int padX = 8;
             int overflowW = 24;
             int langW = 34;
-            int iconsBlockW = _hasBattery ? 116 : 54;
+            int btW = !string.IsNullOrEmpty(_cachedBtDevices) ? 20 : 0;
+            int iconsBlockW = (_hasBattery ? 116 : 54) + btW;
             int clockW = _config.ShowClockSeconds ? 78 : 70;
             int notifW = 26;
 
@@ -331,13 +346,23 @@ namespace NmtDock
             using (var sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
             {
                 // Network
-                string netGlyph = !_cachedNetworkUp ? "\uF384" : (_cachedIsEthernet ? "\uE839" : "\uE701");
+                string netGlyph = !_cachedNetworkUp ? "\uF384" : (_cachedIsEthernet && string.IsNullOrEmpty(_cachedWifiName) ? "\uE839" : "\uE701");
                 Color netColor = _cachedNetworkUp ? fg : Color.FromArgb(255, 245, 110, 110);
                 using (var bNet = new SolidBrush(netColor))
                 {
                     g.DrawString(netGlyph, fGlyph, bNet, new RectangleF(curX, _trayRect.Top, 22, _trayRect.Height), sfCenter);
                 }
                 curX += 24;
+
+                // Connected Bluetooth icon (appears when a Bluetooth device is connected)
+                if (!string.IsNullOrEmpty(_cachedBtDevices))
+                {
+                    using (var bBt = new SolidBrush(Color.FromArgb(255, 126, 202, 255)))
+                    {
+                        g.DrawString("\uE702", fGlyph, bBt, new RectangleF(curX, _trayRect.Top, 18, _trayRect.Height), sfCenter);
+                    }
+                    curX += 20;
+                }
 
                 // Volume
                 string volGlyph;
@@ -428,8 +453,11 @@ namespace NmtDock
             else
             {
                 string vol = _cachedMuted ? "Muted" : (_cachedVolume + "%");
-                string net = _cachedNetworkUp ? (_cachedIsEthernet ? "Ethernet" : "Wi-Fi") : "Offline";
-                string tip = net + "  •  Vol " + vol + (_hasBattery ? ("  •  Bat " + _batteryPercent + "%") : "");
+                string net = !_cachedNetworkUp
+                    ? "Offline"
+                    : (!string.IsNullOrEmpty(_cachedWifiName) ? ("Wi-Fi: " + _cachedWifiName) : (_cachedIsEthernet ? "Ethernet" : "Wi-Fi"));
+                string bt = !string.IsNullOrEmpty(_cachedBtDevices) ? ("  •  BT: " + _cachedBtDevices) : "";
+                string tip = net + bt + "  •  Vol " + vol + (_hasBattery ? ("  •  Bat " + _batteryPercent + "%") : "");
                 _tooltip.ShowTip(tip, Left + _trayRect.Left + _trayRect.Width / 2, Top, _screen, _config.DarkTheme);
             }
         }

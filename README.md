@@ -12,12 +12,12 @@ A tiny, native, macOS/Windows-11-inspired **Liquid Glass** floating dock built i
 - **Right System Info Pill** — Darker frosted glass tint for effortless readability over any wallpaper or bright window, rendered with native **Segoe Fluent Icons** and **Segoe UI Variable**:
   - **Hidden Tray Icons (`^`)**: Opens Windows 11's native Hidden Icons flyout directly above the `^` button **on whichever monitor you clicked**, keeping the hidden default taskbar at 0% opacity (zero flash).
   - **Input Language (`ENG` / `VIE`)**: Live foreground keyboard layout indicator; click to switch (`Win + Space`).
-  - **Network**: Auto-detects Wi-Fi, Ethernet, or Offline.
+  - **Network & Bluetooth**: Shows live Wi-Fi / Ethernet status and a Bluetooth icon when connected; hovering displays the exact connected **Wi-Fi SSID** and **Bluetooth device name(s)**.
   - **Volume**: Dynamic mute/level icon; scroll mouse wheel to adjust system volume, middle-click to mute/unmute.
   - **Battery**: Crisp battery level + charging glyph + single-line `%` indicator on laptops.
   - **Clock & Date**: 2-line Windows 11-style clock (`HH:mm` or `HH:mm:ss`) and full date (`dd/MM/yyyy`).
   - **Notifications & Calendar**: Bell icon to open Windows Notification Center (`Win + N`).
-  - **Frosted Glass Control Center**: Click the right pill to open a floating glass Control Center with a macOS-style pill volume slider, network/power summary, Win Quick Settings (`Win + A`), Show Desktop (`Win + D`), Task Manager, Lock PC, Windows Taskbar toggle, Dock Settings, and a **Power bar** (**Sleep**, **Restart**, **Shut down** with confirmation).
+  - **Winter Frosted Glass Control Center**: Click the right pill to open a floating glass Control Center with live **Wi-Fi SSID** and **Bluetooth connected device** cards (click to open Windows Wi-Fi/Bluetooth settings), a macOS-style pill volume slider, Win Quick Settings (`Win + A`), Show Desktop (`Win + D`), Task Manager, Lock PC, Windows Taskbar toggle, Dock Settings, and a **Power bar** (**Sleep**, **Restart**, **Shut down** with confirmation).
 
 ### Full Windows Taskbar Replacement
 - **Live Window Previews**: Hover over any running app to see real-time GPU-accelerated **DWM Live Thumbnails** (`DwmRegisterThumbnail`) for all open windows, with 1-click focus and close (`×`) buttons.
