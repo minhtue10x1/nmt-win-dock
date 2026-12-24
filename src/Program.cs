@@ -8,12 +8,61 @@ using Microsoft.Win32;
 
 namespace NmtDock
 {
+    internal class ShellHookMonitor : NativeWindow, IDisposable
+    {
+        private readonly uint _shellHookMsg;
+        private readonly Action _onChanged;
+        public readonly HashSet<IntPtr> FlashingWindows = new HashSet<IntPtr>();
+
+        public ShellHookMonitor(Action onChanged)
+        {
+            _onChanged = onChanged;
+            CreateHandle(new CreateParams());
+            _shellHookMsg = NativeMethods.RegisterWindowMessage("SHELLHOOK");
+            NativeMethods.RegisterShellHookWindow(Handle);
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (_shellHookMsg != 0 && (uint)m.Msg == _shellHookMsg)
+            {
+                int code = m.WParam.ToInt32();
+                IntPtr target = m.LParam;
+                if (code == NativeMethods.HSHELL_FLASH && target != IntPtr.Zero)
+                {
+                    if (target != NativeMethods.GetForegroundWindow() && FlashingWindows.Add(target))
+                    {
+                        if (_onChanged != null) _onChanged();
+                    }
+                }
+                else if ((code == NativeMethods.HSHELL_WINDOWACTIVATED || code == NativeMethods.HSHELL_RUDEAPPACTIVATED) && target != IntPtr.Zero)
+                {
+                    if (FlashingWindows.Remove(target))
+                    {
+                        if (_onChanged != null) _onChanged();
+                    }
+                }
+            }
+            base.WndProc(ref m);
+        }
+
+        public void Dispose()
+        {
+            if (Handle != IntPtr.Zero)
+            {
+                NativeMethods.DeregisterShellHookWindow(Handle);
+                DestroyHandle();
+            }
+        }
+    }
+
     internal class DockAppContext : ApplicationContext
     {
         private readonly DockConfig _config;
         private readonly List<DockForm> _docks = new List<DockForm>();
         private readonly List<SystemTrayForm> _trays = new List<SystemTrayForm>();
         private readonly NotifyIcon _trayIcon;
+        private readonly ShellHookMonitor _shellHook;
         private readonly System.Windows.Forms.Timer _windowPollTimer;
         private readonly System.Windows.Forms.Timer _cursorPollTimer;
         private readonly System.Windows.Forms.Timer _statusPollTimer;
@@ -32,6 +81,7 @@ namespace NmtDock
             }
 
             _trayIcon = CreateTrayIcon();
+            _shellHook = new ShellHookMonitor(RefreshWindows);
             RebuildDocks();
 
             _cursorPollTimer = new System.Windows.Forms.Timer { Interval = 70 };
@@ -198,7 +248,7 @@ namespace NmtDock
         private void RefreshWindows()
         {
             var ownHandles = CollectOwnHandles();
-            var items = WindowTracker.BuildDockItems(_config, ownHandles);
+            var items = WindowTracker.BuildDockItems(_config, ownHandles, _shellHook != null ? _shellHook.FlashingWindows : null);
             for (int i = 0; i < _docks.Count; i++)
             {
                 _docks[i].UpdateItems(items);
@@ -301,6 +351,7 @@ namespace NmtDock
 
             _trayIcon.Visible = false;
             _trayIcon.Dispose();
+            if (_shellHook != null) _shellHook.Dispose();
             IconHelper.ClearCache();
             ExitThread();
         }

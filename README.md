@@ -9,6 +9,7 @@ A tiny, native, macOS/Windows-11-inspired **Liquid Glass** floating dock built i
   - Razor-sharp **48×48 HD shell icons** (`SHIL_EXTRALARGE`).
   - Spacious Windows 11-style icon spacing with a crisp, zero-jitter subtle hover pop.
   - High-contrast **warm amber-gold** active/running indicator bars along the top edge.
+  - **Attention Alerts, Unread Badges & Progress Bars**: Event-driven Win32 Shell Hook (`HSHELL_FLASH`) lights up flashing apps (Zalo, Discord, Messenger, Teams…) with an orange-coral glow, displays red unread count badges `(N)`, and renders a green progress bar on active copy/extract/install windows.
 - **Right System Info Pill** — Darker frosted glass tint for effortless readability over any wallpaper or bright window, rendered with native **Segoe Fluent Icons** and **Segoe UI Variable**:
   - **Hidden Tray Icons (`^`)**: Opens Windows 11's native Hidden Icons flyout directly above the `^` button **on whichever monitor you clicked**, keeping the hidden default taskbar at 0% opacity (zero flash).
   - **Input Language (`ENG` / `VIE`)**: Live foreground keyboard layout indicator; click to switch (`Win + Space`).

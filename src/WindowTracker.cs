@@ -23,6 +23,9 @@ namespace NmtDock
         public string WorkingDirectory { get; set; }
         public bool IsPinned { get; set; }
         public bool IsActive { get; set; }
+        public bool IsFlashing { get; set; }
+        public int UnreadCount { get; set; }
+        public int ProgressPercent { get; set; }
         public List<WindowInfo> Windows { get; set; }
         public Bitmap Icon { get; set; }
 
@@ -31,6 +34,7 @@ namespace NmtDock
         public DockAppItem()
         {
             Windows = new List<WindowInfo>();
+            ProgressPercent = -1;
         }
     }
 
@@ -53,9 +57,13 @@ namespace NmtDock
 
         private static readonly Dictionary<uint, string> _pidPathCache = new Dictionary<uint, string>();
 
-        public static List<DockAppItem> BuildDockItems(DockConfig config, HashSet<IntPtr> ownHandles)
+        public static List<DockAppItem> BuildDockItems(DockConfig config, HashSet<IntPtr> ownHandles, HashSet<IntPtr> flashingHandles = null)
         {
             IntPtr foreground = NativeMethods.GetForegroundWindow();
+            if (flashingHandles != null && foreground != IntPtr.Zero)
+            {
+                flashingHandles.Remove(foreground);
+            }
             var runningWindows = EnumerateAppWindows(ownHandles);
 
             var items = new List<DockAppItem>();
@@ -112,9 +120,77 @@ namespace NmtDock
                 {
                     item.IsActive = true;
                 }
+                if (flashingHandles != null && flashingHandles.Contains(win.Handle))
+                {
+                    item.IsFlashing = true;
+                }
+
+                int unread = TryParseUnreadBadge(win.Title);
+                if (unread > item.UnreadCount) item.UnreadCount = unread;
+
+                int prog = TryParseProgressPercent(win.Title);
+                if (prog >= 0 && prog > item.ProgressPercent) item.ProgressPercent = prog;
+            }
+
+            // Prune closed windows from flashing set
+            if (flashingHandles != null && flashingHandles.Count > 0)
+            {
+                var dead = new List<IntPtr>();
+                foreach (var h in flashingHandles)
+                {
+                    if (!NativeMethods.IsWindow(h)) dead.Add(h);
+                }
+                for (int i = 0; i < dead.Count; i++) flashingHandles.Remove(dead[i]);
             }
 
             return items;
+        }
+
+        private static int TryParseUnreadBadge(string title)
+        {
+            if (string.IsNullOrEmpty(title) || title[0] != '(') return 0;
+            int closeIdx = title.IndexOf(')');
+            if (closeIdx <= 1 || closeIdx > 5) return 0;
+            string inner = title.Substring(1, closeIdx - 1).Trim().TrimEnd('+');
+            int val;
+            if (int.TryParse(inner, out val) && val > 0 && val < 1000) return val;
+            return 0;
+        }
+
+        private static int TryParseProgressPercent(string title)
+        {
+            if (string.IsNullOrEmpty(title)) return -1;
+            int pctIdx = title.IndexOf('%');
+            if (pctIdx <= 0) return -1;
+
+            int start = pctIdx - 1;
+            while (start >= 0 && char.IsDigit(title[start])) start--;
+            start++;
+            if (start >= pctIdx) return -1;
+
+            // Avoid false positives like "100% Zoom" or "Battery 90%" unless it looks like a progress window
+            int val;
+            if (!int.TryParse(title.Substring(start, pctIdx - start), out val) || val < 0 || val > 100)
+                return -1;
+
+            string lower = title.ToLowerInvariant();
+            bool looksLikeProgress =
+                start == 0 ||
+                lower.Contains("complete") ||
+                lower.Contains("copying") ||
+                lower.Contains("moving") ||
+                lower.Contains("deleting") ||
+                lower.Contains("extract") ||
+                lower.Contains("compress") ||
+                lower.Contains("download") ||
+                lower.Contains("upload") ||
+                lower.Contains("install") ||
+                lower.Contains("render") ||
+                lower.Contains("export") ||
+                lower.Contains("hoàn tất") ||
+                lower.Contains("đang sao chép");
+
+            return looksLikeProgress ? val : -1;
         }
 
         private static List<WindowInfo> EnumerateAppWindows(HashSet<IntPtr> ownHandles)

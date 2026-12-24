@@ -233,6 +233,19 @@ namespace NmtDock
         public const uint SWP_NOACTIVATE = 0x0010;
         public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
 
+        public const int HSHELL_WINDOWACTIVATED = 4;
+        public const int HSHELL_RUDEAPPACTIVATED = 0x8004;
+        public const int HSHELL_FLASH = 0x8006;
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool RegisterShellHookWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool DeregisterShellHookWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern uint RegisterWindowMessage(string lpString);
+
         [DllImport("user32.dll", SetLastError = true)]
         public static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
 

@@ -640,7 +640,7 @@ namespace NmtDock
 
         private string BuildSignature(List<DockAppItem> items)
         {
-            var sb = new System.Text.StringBuilder(items.Count * 24);
+            var sb = new System.Text.StringBuilder(items.Count * 28);
             for (int i = 0; i < items.Count; i++)
             {
                 var it = items[i];
@@ -648,6 +648,9 @@ namespace NmtDock
                   .Append(it.IsPinned ? '1' : '0')
                   .Append(it.IsRunning ? '1' : '0')
                   .Append(it.IsActive ? '1' : '0')
+                  .Append(it.IsFlashing ? '1' : '0')
+                  .Append(it.UnreadCount).Append('|')
+                  .Append(it.ProgressPercent).Append('|')
                   .Append(it.Windows.Count).Append(';');
             }
             return sb.ToString();
@@ -768,7 +771,16 @@ namespace NmtDock
                 var rect = _itemRects[i];
                 bool hovered = (_hoverIndex == i && _revealProgress > 0.8f);
 
-                if (item.IsActive || hovered)
+                if (item.IsFlashing)
+                {
+                    // Warm orange-coral attention glow behind icon (Windows taskbar flash alert)
+                    using (var tp = DockPaintHelper.RoundedRect(new RectangleF(rect.X - 5, rect.Y - 4, rect.Width + 10, rect.Height + 9), 9f))
+                    using (var tb = new SolidBrush(Color.FromArgb(hovered ? 125 : 92, 255, 112, 46)))
+                    {
+                        g.FillPath(tb, tp);
+                    }
+                }
+                else if (item.IsActive || hovered)
                 {
                     int alpha = hovered ? 42 : 26;
                     Color tileC = dark
@@ -791,15 +803,55 @@ namespace NmtDock
                     g.DrawImage(item.Icon, drawRect);
                 }
 
+                // Taskbar Progress Bar overlay (green bar along bottom of icon)
+                if (item.ProgressPercent >= 0)
+                {
+                    float barX = rect.X - 1f;
+                    float barW = rect.Width + 2f;
+                    float barH = 3.5f;
+                    float barY = rect.Bottom + 0.5f;
+                    using (var trackPath = DockPaintHelper.RoundedRect(new RectangleF(barX, barY, barW, barH), 1.8f))
+                    using (var trackBrush = new SolidBrush(Color.FromArgb(145, 15, 20, 28)))
+                    {
+                        g.FillPath(trackBrush, trackPath);
+                    }
+                    float fillW = Math.Max(4f, barW * (item.ProgressPercent / 100f));
+                    using (var fillPath = DockPaintHelper.RoundedRect(new RectangleF(barX, barY, fillW, barH), 1.8f))
+                    using (var fillBrush = new SolidBrush(Color.FromArgb(255, 52, 211, 100)))
+                    {
+                        g.FillPath(fillBrush, fillPath);
+                    }
+                }
+
+                // Unread message badge pill (top-right corner of icon, e.g. Zalo/Discord/Messenger)
+                if (item.UnreadCount > 0)
+                {
+                    string badgeText = item.UnreadCount > 99 ? "99+" : item.UnreadCount.ToString();
+                    float bw = badgeText.Length > 2 ? 22f : (badgeText.Length > 1 ? 17f : 14f);
+                    float bh = 14f;
+                    var badgeRect = new RectangleF(drawRect.Right - bw + 4f, drawRect.Top - 2f, bw, bh);
+                    using (var bp = DockPaintHelper.RoundedRect(badgeRect, 7f))
+                    using (var bb = new SolidBrush(Color.FromArgb(245, 238, 64, 58)))
+                    using (var bTxt = new SolidBrush(Color.White))
+                    using (var fBadge = new Font("Segoe UI Variable Small", 6.8f, FontStyle.Bold))
+                    using (var sfB = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    {
+                        g.FillPath(bb, bp);
+                        g.DrawString(badgeText, fBadge, bTxt, badgeRect, sfB);
+                    }
+                }
+
                 if (item.IsRunning)
                 {
-                    float dotW = item.IsActive ? 16f : 5f;
+                    float dotW = (item.IsActive || item.IsFlashing) ? 16f : 5f;
                     float dotH = 3f;
                     float dotX = rect.X + (rect.Width - dotW) / 2f;
                     float dotY = 3.0f;
-                    Color dotColor = item.IsActive
-                        ? (dark ? Color.FromArgb(255, 255, 176, 66) : Color.FromArgb(255, 232, 122, 24))
-                        : (dark ? Color.FromArgb(210, 255, 206, 130) : Color.FromArgb(195, 210, 120, 42));
+                    Color dotColor = item.IsFlashing
+                        ? Color.FromArgb(255, 255, 96, 48)
+                        : (item.IsActive
+                            ? (dark ? Color.FromArgb(255, 255, 176, 66) : Color.FromArgb(255, 232, 122, 24))
+                            : (dark ? Color.FromArgb(210, 255, 206, 130) : Color.FromArgb(195, 210, 120, 42)));
 
                     using (var dp = DockPaintHelper.RoundedRect(new RectangleF(dotX, dotY, dotW, dotH), 1.5f))
                     using (var db = new SolidBrush(dotColor))
