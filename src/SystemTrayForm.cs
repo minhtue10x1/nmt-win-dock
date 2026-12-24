@@ -14,6 +14,7 @@ namespace NmtDock
         private readonly Action _onConfigChanged;
         private readonly Action _onRequestExit;
         private readonly Action<SystemTrayForm, Point> _onToggleControlCenter;
+        private readonly Action<SystemTrayForm, Point> _onToggleCalendar;
 
         private readonly GlassTooltipForm _tooltip;
         private readonly ContextMenuStrip _menu;
@@ -22,10 +23,12 @@ namespace NmtDock
         private Rectangle _overflowRect;
         private Rectangle _langRect;
         private Rectangle _trayRect;
+        private Rectangle _clockRect;
         private Rectangle _notifRect;
-        private int _hoverZone = -1; // -1 none, 0 overflow(^), 1 lang, 2 tray, 3 notif
+        private int _hoverZone = -1; // -1 none, 0 overflow(^), 1 lang, 2 tray(status), 3 clock, 4 notif
         private bool _contextMenuOpen = false;
         private bool _controlCenterOpen = false;
+        private bool _calendarOpen = false;
         private float _revealProgress = 0f;
 
         private int _cachedVolume = 50;
@@ -47,7 +50,7 @@ namespace NmtDock
         private const int RightMargin = 10;
 
         public Screen TargetScreen { get { return _screen; } }
-        public bool IsInteractionActive { get { return _contextMenuOpen || _controlCenterOpen; } }
+        public bool IsInteractionActive { get { return _contextMenuOpen || _controlCenterOpen || _calendarOpen; } }
 
         public SystemTrayForm(
             Screen screen,
@@ -55,7 +58,8 @@ namespace NmtDock
             Action onOpenSettings,
             Action onConfigChanged,
             Action onRequestExit,
-            Action<SystemTrayForm, Point> onToggleControlCenter)
+            Action<SystemTrayForm, Point> onToggleControlCenter,
+            Action<SystemTrayForm, Point> onToggleCalendar)
         {
             _screen = screen;
             _config = config;
@@ -63,6 +67,7 @@ namespace NmtDock
             _onConfigChanged = onConfigChanged;
             _onRequestExit = onRequestExit;
             _onToggleControlCenter = onToggleControlCenter;
+            _onToggleCalendar = onToggleCalendar;
             _lastDarkTheme = _config.DarkTheme;
 
             FormBorderStyle = FormBorderStyle.None;
@@ -127,6 +132,13 @@ namespace NmtDock
         public void SetControlCenterOpen(bool open)
         {
             _controlCenterOpen = open;
+            if (open) _tooltip.Hide();
+            Invalidate();
+        }
+
+        public void SetCalendarOpen(bool open)
+        {
+            _calendarOpen = open;
             if (open) _tooltip.Hide();
             Invalidate();
         }
@@ -217,10 +229,13 @@ namespace NmtDock
             x += overflowW + 2;
             _langRect = new Rectangle(x, 7, langW, _pillHeight - 14);
             x += langW + 2;
-            _trayRect = new Rectangle(x, 6, iconsBlockW + clockW + 4, _pillHeight - 12);
+            _trayRect = new Rectangle(x, 6, iconsBlockW + 2, _pillHeight - 12);
             x += _trayRect.Width + 2;
+            _clockRect = new Rectangle(x, 6, clockW + 2, _pillHeight - 12);
+            x += _clockRect.Width + 2;
             _notifRect = new Rectangle(x, 7, notifW, _pillHeight - 14);
 
+            _pillWidth = _notifRect.Right + padX;
             PositionWindow();
         }
 
@@ -387,20 +402,29 @@ namespace NmtDock
                     curX += 38;
                 }
 
-                // 2-line Windows 11 Clock + Full Date
+                // 3. 2-line Windows 11 Clock + Full Date (clickable to open Calendar)
+                if (_hoverZone == 3 || _calendarOpen)
+                {
+                    using (var cp = DockPaintHelper.RoundedRect(_clockRect, 8f))
+                    using (var cb = new SolidBrush(hoverTile))
+                    {
+                        g.FillPath(cb, cp);
+                    }
+                }
+
                 string timeStr = DateTime.Now.ToString(_config.ShowClockSeconds ? "HH:mm:ss" : "HH:mm");
                 string dateStr = DateTime.Now.ToString("dd/MM/yyyy");
-                var clockRect = new RectangleF(curX, _trayRect.Top + 2, _trayRect.Right - curX - 6, _trayRect.Height - 4);
+                var clockInner = new RectangleF(_clockRect.X + 2, _clockRect.Top + 2, _clockRect.Width - 6, _clockRect.Height - 4);
 
                 using (var fTime = new Font("Segoe UI Variable Text", 9.5f, FontStyle.Bold))
                 using (var sfRight = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
                 {
-                    g.DrawString(timeStr, fTime, bFg, new RectangleF(clockRect.X, clockRect.Y, clockRect.Width, clockRect.Height * 0.54f), sfRight);
-                    g.DrawString(dateStr, fSmall, bSub, new RectangleF(clockRect.X, clockRect.Y + clockRect.Height * 0.50f, clockRect.Width, clockRect.Height * 0.50f), sfRight);
+                    g.DrawString(timeStr, fTime, bFg, new RectangleF(clockInner.X, clockInner.Y, clockInner.Width, clockInner.Height * 0.54f), sfRight);
+                    g.DrawString(dateStr, fSmall, bSub, new RectangleF(clockInner.X, clockInner.Y + clockInner.Height * 0.50f, clockInner.Width, clockInner.Height * 0.50f), sfRight);
                 }
 
-                // 3. Notification Center & Calendar Bell (Win+N)
-                if (_hoverZone == 3)
+                // 4. Notification Center Bell (Win+N)
+                if (_hoverZone == 4)
                 {
                     using (var np = DockPaintHelper.RoundedRect(_notifRect, 7f))
                     using (var nb = new SolidBrush(hoverTile))
@@ -419,7 +443,8 @@ namespace NmtDock
             if (_overflowRect.Contains(e.Location)) zone = 0;
             else if (_langRect.Contains(e.Location)) zone = 1;
             else if (_trayRect.Contains(e.Location)) zone = 2;
-            else if (_notifRect.Contains(e.Location)) zone = 3;
+            else if (_clockRect.Contains(e.Location)) zone = 3;
+            else if (_notifRect.Contains(e.Location)) zone = 4;
 
             if (zone != _hoverZone)
             {
@@ -432,7 +457,7 @@ namespace NmtDock
 
         private void UpdateTooltip()
         {
-            if (_hoverZone == -1 || _controlCenterOpen || _contextMenuOpen || _revealProgress < 0.85f)
+            if (_hoverZone == -1 || _controlCenterOpen || _calendarOpen || _contextMenuOpen || _revealProgress < 0.85f)
             {
                 _tooltip.Hide();
                 return;
@@ -448,7 +473,11 @@ namespace NmtDock
             }
             else if (_hoverZone == 3)
             {
-                _tooltip.ShowTip("Notifications & Calendar (Win+N)", Left + _notifRect.Left + _notifRect.Width / 2, Top, _screen, _config.DarkTheme);
+                _tooltip.ShowTip(DateTime.Now.ToString("dddd, dd MMMM yyyy") + " (Click for Calendar)", Left + _clockRect.Left + _clockRect.Width / 2, Top, _screen, _config.DarkTheme);
+            }
+            else if (_hoverZone == 4)
+            {
+                _tooltip.ShowTip("Notifications (Win+N)", Left + _notifRect.Left + _notifRect.Width / 2, Top, _screen, _config.DarkTheme);
             }
             else
             {
@@ -497,6 +526,14 @@ namespace NmtDock
                 else if (_langRect.Contains(e.Location))
                 {
                     NativeMethods.SendWinShortcut(NativeMethods.VK_SPACE);
+                }
+                else if (_clockRect.Contains(e.Location))
+                {
+                    _tooltip.Hide();
+                    if (_onToggleCalendar != null)
+                    {
+                        _onToggleCalendar(this, new Point(Right, Top));
+                    }
                 }
                 else if (_notifRect.Contains(e.Location))
                 {

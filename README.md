@@ -16,7 +16,7 @@ A tiny, native, macOS/Windows-11-inspired **Liquid Glass** floating dock built i
   - **Network & Bluetooth**: Shows live Wi-Fi / Ethernet status and a Bluetooth icon when connected; hovering displays the exact connected **Wi-Fi SSID** and **Bluetooth device name(s)**.
   - **Volume**: Dynamic mute/level icon; scroll mouse wheel to adjust system volume, middle-click to mute/unmute.
   - **Battery**: Crisp battery level + charging glyph + single-line `%` indicator on laptops.
-  - **Clock & Date**: 2-line Windows 11-style clock (`HH:mm` or `HH:mm:ss`) and full date (`dd/MM/yyyy`).
+  - **Clock & Date + Glass Calendar**: 2-line Windows 11-style clock (`HH:mm` or `HH:mm:ss`) and full date (`dd/MM/yyyy`); click the clock to open a floating **Winter Frosted Glass Calendar** popup with month navigation (click arrows or scroll wheel) and 1-click jump back to Today.
   - **Notifications & Calendar**: Bell icon to open Windows Notification Center (`Win + N`).
   - **Winter Frosted Glass Control Center**: Click the right pill to open a floating glass Control Center with live **Wi-Fi SSID** and **Bluetooth connected device** cards (click to open Windows Wi-Fi/Bluetooth settings), a macOS-style pill volume slider, Win Quick Settings (`Win + A`), Show Desktop (`Win + D`), Task Manager, Lock PC, Windows Taskbar toggle, Dock Settings, and a **Power bar** (**Sleep**, **Restart**, **Shut down** with confirmation).
 

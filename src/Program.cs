@@ -69,6 +69,8 @@ namespace NmtDock
 
         private ControlCenterForm _controlCenter;
         private SystemTrayForm _activeCcTray;
+        private CalendarForm _calendar;
+        private SystemTrayForm _activeCalTray;
         private SettingsForm _settingsForm;
 
         public DockAppContext()
@@ -128,6 +130,7 @@ namespace NmtDock
                 if (_trays[i].IsHandleCreated) ownHandles.Add(_trays[i].Handle);
             }
             if (_controlCenter != null && _controlCenter.IsHandleCreated) ownHandles.Add(_controlCenter.Handle);
+            if (_calendar != null && _calendar.IsHandleCreated) ownHandles.Add(_calendar.Handle);
             if (_settingsForm != null && _settingsForm.IsHandleCreated) ownHandles.Add(_settingsForm.Handle);
             return ownHandles;
         }
@@ -183,6 +186,7 @@ namespace NmtDock
         private void RebuildDocks()
         {
             CloseControlCenter();
+            CloseCalendar();
 
             foreach (var d in _docks)
             {
@@ -208,7 +212,8 @@ namespace NmtDock
                     OpenSettings,
                     OnConfigChanged,
                     ExitDock,
-                    ToggleControlCenter);
+                    ToggleControlCenter,
+                    ToggleCalendar);
 
                 var dock = new DockForm(
                     scr,
@@ -238,6 +243,7 @@ namespace NmtDock
             }
 
             CloseControlCenter();
+            CloseCalendar();
             for (int i = 0; i < _docks.Count; i++)
             {
                 _docks[i].ApplyConfigVisuals();
@@ -257,6 +263,8 @@ namespace NmtDock
 
         private void ToggleControlCenter(SystemTrayForm tray, Point anchor)
         {
+            CloseCalendar();
+
             if (_controlCenter != null && !_controlCenter.IsDisposed && _controlCenter.Visible && _activeCcTray == tray)
             {
                 _controlCenter.Hide();
@@ -308,6 +316,53 @@ namespace NmtDock
             _activeCcTray = null;
         }
 
+        private void ToggleCalendar(SystemTrayForm tray, Point anchor)
+        {
+            CloseControlCenter();
+
+            if (_calendar != null && !_calendar.IsDisposed && _calendar.Visible && _activeCalTray == tray)
+            {
+                _calendar.Hide();
+                tray.SetCalendarOpen(false);
+                _activeCalTray = null;
+                return;
+            }
+
+            CloseCalendar();
+
+            _activeCalTray = tray;
+            _calendar = new CalendarForm(_config);
+            _calendar.VisibleChanged += (s, e) =>
+            {
+                if (_calendar != null && !_calendar.Visible && _activeCalTray != null)
+                {
+                    _activeCalTray.SetCalendarOpen(false);
+                }
+            };
+
+            tray.SetCalendarOpen(true);
+            for (int i = 0; i < _docks.Count; i++)
+            {
+                if (_docks[i].PairedTray == tray) _docks[i].ForceReveal();
+            }
+            _calendar.ShowNear(anchor, tray.TargetScreen);
+        }
+
+        private void CloseCalendar()
+        {
+            if (_calendar != null && !_calendar.IsDisposed)
+            {
+                _calendar.Close();
+                _calendar.Dispose();
+            }
+            _calendar = null;
+            if (_activeCalTray != null && !_activeCalTray.IsDisposed)
+            {
+                _activeCalTray.SetCalendarOpen(false);
+            }
+            _activeCalTray = null;
+        }
+
         private void OpenSettings()
         {
             if (_settingsForm != null && !_settingsForm.IsDisposed)
@@ -337,6 +392,7 @@ namespace NmtDock
             _statusPollTimer.Stop();
 
             CloseControlCenter();
+            CloseCalendar();
             foreach (var d in _docks)
             {
                 if (!d.IsDisposed) { d.Close(); d.Dispose(); }
