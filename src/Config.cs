@@ -11,6 +11,7 @@ namespace NmtDock
         public string Name { get; set; }
         public string Path { get; set; }
         public string Arguments { get; set; }
+        public string WorkingDirectory { get; set; }
     }
 
     public class DockConfig
@@ -142,6 +143,7 @@ namespace NmtDock
                     string name = Path.GetFileNameWithoutExtension(lnk);
                     string target = "";
                     string args = "";
+                    string workDir = "";
 
                     if (shell != null)
                     {
@@ -153,6 +155,7 @@ namespace NmtDock
                             {
                                 target = (sc.GetType().InvokeMember("TargetPath", System.Reflection.BindingFlags.GetProperty, null, sc, null) as string) ?? "";
                                 args = (sc.GetType().InvokeMember("Arguments", System.Reflection.BindingFlags.GetProperty, null, sc, null) as string) ?? "";
+                                workDir = (sc.GetType().InvokeMember("WorkingDirectory", System.Reflection.BindingFlags.GetProperty, null, sc, null) as string) ?? "";
                             }
                         }
                         catch { }
@@ -169,9 +172,13 @@ namespace NmtDock
 
                     if (!string.IsNullOrEmpty(target) && File.Exists(target))
                     {
+                        if (string.IsNullOrWhiteSpace(workDir) || !Directory.Exists(workDir))
+                        {
+                            workDir = Path.GetDirectoryName(target) ?? "";
+                        }
                         if (!imported.Exists(p => string.Equals(p.Path, target, StringComparison.OrdinalIgnoreCase)))
                         {
-                            imported.Add(new PinnedApp { Name = name, Path = target, Arguments = args });
+                            imported.Add(new PinnedApp { Name = name, Path = target, Arguments = args, WorkingDirectory = workDir });
                         }
                     }
                 }

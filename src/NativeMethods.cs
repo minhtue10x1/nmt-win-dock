@@ -32,6 +32,8 @@ namespace NmtDock
         public const uint WM_ERASEBKGND = 0x0014;
         public const uint WM_GETICON = 0x007F;
         public const uint WM_CLOSE = 0x0010;
+        public const uint WM_SYSCOMMAND = 0x0112;
+        public static readonly IntPtr SC_CLOSE = new IntPtr(0xF060);
         public const int ICON_SMALL = 0;
         public const int ICON_BIG = 1;
         public const int ICON_SMALL2 = 2;

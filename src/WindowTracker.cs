@@ -20,6 +20,7 @@ namespace NmtDock
         public string Name { get; set; }
         public string ExePath { get; set; }
         public string Arguments { get; set; }
+        public string WorkingDirectory { get; set; }
         public bool IsPinned { get; set; }
         public bool IsActive { get; set; }
         public List<WindowInfo> Windows { get; set; }
@@ -69,6 +70,7 @@ namespace NmtDock
                     Name = string.IsNullOrEmpty(pin.Name) ? Path.GetFileNameWithoutExtension(pin.Path) : pin.Name,
                     ExePath = pin.Path,
                     Arguments = pin.Arguments ?? "",
+                    WorkingDirectory = pin.WorkingDirectory ?? "",
                     IsPinned = true
                 };
                 item.Icon = IconHelper.GetIconForPath(pin.Path, IntPtr.Zero);
@@ -212,7 +214,7 @@ namespace NmtDock
         {
             if (forceNewInstance || !item.IsRunning)
             {
-                LaunchApp(item.ExePath, item.Arguments);
+                LaunchApp(item.ExePath, item.Arguments, item.WorkingDirectory);
                 return;
             }
 
@@ -253,15 +255,22 @@ namespace NmtDock
             NativeMethods.SetForegroundWindow(hWnd);
         }
 
-        public static void LaunchApp(string exePath, string args)
+        public static void LaunchApp(string exePath, string args, string workingDir = null)
         {
             if (string.IsNullOrEmpty(exePath)) return;
             try
             {
+                string dir = workingDir;
+                if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
+                {
+                    dir = Path.GetDirectoryName(exePath);
+                }
+
                 var psi = new ProcessStartInfo
                 {
                     FileName = exePath,
                     Arguments = args ?? "",
+                    WorkingDirectory = (!string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir)) ? dir : "",
                     UseShellExecute = true
                 };
                 Process.Start(psi);
@@ -273,7 +282,29 @@ namespace NmtDock
         {
             if (NativeMethods.IsWindow(hWnd))
             {
-                NativeMethods.PostMessage(hWnd, NativeMethods.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                // SC_CLOSE matches Windows Taskbar right-click -> Close window behavior
+                NativeMethods.PostMessage(hWnd, NativeMethods.WM_SYSCOMMAND, NativeMethods.SC_CLOSE, IntPtr.Zero);
+            }
+        }
+
+        public static void ForceQuitItem(DockAppItem item)
+        {
+            if (item == null || item.Windows == null) return;
+            var pids = new HashSet<uint>();
+            for (int i = 0; i < item.Windows.Count; i++)
+            {
+                if (item.Windows[i].ProcessId != 0) pids.Add(item.Windows[i].ProcessId);
+            }
+            foreach (uint pid in pids)
+            {
+                try
+                {
+                    using (var proc = Process.GetProcessById((int)pid))
+                    {
+                        if (!proc.HasExited) proc.Kill();
+                    }
+                }
+                catch { }
             }
         }
     }

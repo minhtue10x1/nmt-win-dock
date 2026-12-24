@@ -1010,7 +1010,7 @@ namespace NmtDock
                 if (!string.IsNullOrEmpty(item.ExePath))
                 {
                     _menu.Items.Add(item.IsRunning ? "Open New Window" : "Open " + item.Name, null,
-                        (s, e) => WindowTracker.LaunchApp(item.ExePath, item.Arguments));
+                        (s, e) => WindowTracker.LaunchApp(item.ExePath, item.Arguments, item.WorkingDirectory));
 
                     if (item.IsPinned)
                     {
@@ -1025,7 +1025,13 @@ namespace NmtDock
                     {
                         _menu.Items.Add("Pin to Dock", null, (s, e) =>
                         {
-                            _config.PinnedApps.Add(new PinnedApp { Name = item.Name, Path = item.ExePath, Arguments = "" });
+                            _config.PinnedApps.Add(new PinnedApp
+                            {
+                                Name = item.Name,
+                                Path = item.ExePath,
+                                Arguments = "",
+                                WorkingDirectory = Path.GetDirectoryName(item.ExePath) ?? ""
+                            });
                             _config.Save();
                             if (_onConfigChanged != null) _onConfigChanged();
                         });
@@ -1034,10 +1040,20 @@ namespace NmtDock
 
                 if (item.IsRunning)
                 {
-                    _menu.Items.Add(item.Windows.Count > 1 ? "Close All Windows" : "Close Window", null, (s, e) =>
+                    var closeItem = new ToolStripMenuItem(item.Windows.Count > 1 ? "Close All Windows" : "Close Window");
+                    closeItem.Click += (s, e) =>
                     {
                         foreach (var w in item.Windows) WindowTracker.CloseWindow(w.Handle);
-                    });
+                    };
+                    _menu.Items.Add(closeItem);
+
+                    var endTaskItem = new ToolStripMenuItem("End Task (Force Quit)");
+                    endTaskItem.ForeColor = Color.FromArgb(200, 40, 40);
+                    endTaskItem.Click += (s, e) =>
+                    {
+                        WindowTracker.ForceQuitItem(item);
+                    };
+                    _menu.Items.Add(endTaskItem);
                 }
 
                 _menu.Items.Add(new ToolStripSeparator());
@@ -1084,7 +1100,9 @@ namespace NmtDock
             _menu.Items.Add("Exit NmtDock", null, (s, e) => { if (_onRequestExit != null) _onRequestExit(); });
 
             _contextMenuOpen = true;
-            _menu.Show(this, loc);
+            Point screenPt = PointToScreen(new Point(loc.X, 0));
+            _menu.Show(screenPt, ToolStripDropDownDirection.AboveRight);
+            NativeMethods.SetForegroundWindow(_menu.Handle);
         }
 
         private void OnDockDragEnter(object sender, DragEventArgs e)
